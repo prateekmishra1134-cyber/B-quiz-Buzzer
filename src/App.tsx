@@ -5,7 +5,7 @@ import { Zap, Shield, Users, Trophy, RotateCcw, Play, Pause, LockKeyhole, Copy, 
 
 type Player={id:string;team:string;name:string;pressedAt:number|null};
 type Room={code:string;question:string;status:'waiting'|'active'|'paused'|'closed';winnerId:string|null;players:Record<string,Player>;createdAt:number;round:number};
-const firebaseConfig={apiKey:import.meta.env.VITE_FIREBASE_API_KEY,authDomain:import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,databaseURL:import.meta.env.VITE_FIREBASE_DATABASE_URL,projectId:import.meta.env.VITE_FIREBASE_PROJECT_ID,appId:import.meta.env.VITE_FIREBASE_APP_ID};
+const firebaseConfig={apiKey:'AIzaSyCmfk8aZ37SYKfIColWPkLw1nxmGwOZWBY',authDomain:'b-quiz-buzzer.firebaseapp.com',databaseURL:'https://b-quiz-buzzer-default-rtdb.firebaseio.com',projectId:'b-quiz-buzzer',appId:'1:209840895242:web:8bf35b671751ad5a5db6f3'};
 const firebaseReady=Boolean(firebaseConfig.apiKey&&firebaseConfig.databaseURL&&firebaseConfig.projectId);
 const app=firebaseReady?(getApps()[0]||initializeApp(firebaseConfig)):null;
 const db=app?getDatabase(app):null;
