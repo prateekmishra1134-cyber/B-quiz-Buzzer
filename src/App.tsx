@@ -51,7 +51,7 @@ export default function App(){
    if(previous.status!=='active'&&room.status==='active')playUiSound('start');
    else if(previous.status==='active'&&room.status==='paused')playUiSound('pause');
    if(buzzOrder.length>previous.count){
-    if(view==='join'&&buzzOrder.includes(playerId))playUiSound('win');
+    if(view==='join'&&buzzOrder.includes(playerId)&&buzzOrder.indexOf(playerId)===0)playUiSound('win');
     else playUiSound('buzz');
    }
   }
