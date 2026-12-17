@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { initializeApp, getApps } from 'firebase/app';
 import { getDatabase, ref, set, update, onValue, runTransaction, get } from 'firebase/database';
 import { Zap, Shield, Users, Trophy, RotateCcw, Play, Pause, LockKeyhole, Copy, Radio, Crown, ArrowLeft, Volume2 } from 'lucide-react';
@@ -15,6 +15,17 @@ const fmt=(n:number)=>n>=0?((n/1000).toFixed(3)+'s'):'—';
 const clock=(n?:number)=>n?new Date(n).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}):'—';
 const elapsed=(start?:number,end?:number)=>{if(!start||!end||end<start)return '—';const ms=end-start;const totalSeconds=ms/1000;const minutes=Math.floor(totalSeconds/60);const seconds=(totalSeconds%60).toFixed(3).padStart(6,'0');return `${minutes}m ${seconds}s (${totalSeconds.toFixed(3)} sec · ${(totalSeconds/60).toFixed(4)} min)`;};
 
+
+function playUiSound(kind:'start'|'buzz'|'win'|'pause'){
+ const AudioContextClass=window.AudioContext||(window as typeof window & {webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
+ if(!AudioContextClass)return;
+ const ctx=new AudioContextClass();
+ const now=ctx.currentTime;
+ const notes=kind==='start'?[523,659,784]:kind==='win'?[784,988,1175]:kind==='pause'?[440,330]:[880,660];
+ notes.forEach((frequency,index)=>{const osc=ctx.createOscillator();const gain=ctx.createGain();osc.type=kind==='buzz'?'square':'sine';osc.frequency.setValueAtTime(frequency,now+index*.11);gain.gain.setValueAtTime(.0001,now+index*.11);gain.gain.exponentialRampToValueAtTime(kind==='buzz'?.10:.075,now+index*.11+.015);gain.gain.exponentialRampToValueAtTime(.0001,now+index*.11+.14);osc.connect(gain);gain.connect(ctx.destination);osc.start(now+index*.11);osc.stop(now+index*.11+.15);});
+ window.setTimeout(()=>{void ctx.close();},900);
+}
+
 export default function App(){
  const [view,setView]=useState<'home'|'host'|'join'|'admin'>('home');
  const [code,setCode]=useState(''); const [team,setTeam]=useState(''); const [name,setName]=useState('');
@@ -22,6 +33,7 @@ export default function App(){
  const [roomCode,setRoomCode]=useState(''); const [playerId,setPlayerId]=useState('');
  const [error,setError]=useState(''); const [pin,setPin]=useState('');
  const [adminPin,setAdminPin]=useState(''); const [sound,setSound]=useState(true);
+ const soundSnapshot=useRef<{code:string;status:string;count:number}|null>(null);
  const [demoRoom,setDemoRoom]=useState<Room|null>(null); const [serverOffset,setServerOffset]=useState(0); const [confirmClose,setConfirmClose]=useState(false);
  const isDemo=!firebaseReady;
  const adminOk=adminPin && adminPin=== (import.meta.env.VITE_ADMIN_PIN||'quizmaster');
@@ -30,6 +42,22 @@ export default function App(){
  useEffect(()=>{if(isDemo&&demoRoom)setRoom(demoRoom);},[demoRoom,isDemo]);
  useEffect(()=>{if(room?.status==='closed'&&(view==='admin'||playerId)){setView('home');setRoomCode('');setPlayerId('');setCode('');setTeam('');setName('');setQuestion('');setConfirmClose(false);}},[room?.status,view,playerId]);
  const buzzOrder=useMemo(()=>{if(!room)return [];if(room.buzzOrder?.length)return room.buzzOrder;return Object.values(room.players||{}).filter(p=>typeof p.pressedAt==='number'&&Number.isFinite(p.pressedAt)).sort((a,b)=>(a.pressedAt as number)-(b.pressedAt as number)).map(p=>p.id);},[room]);
+
+ useEffect(()=>{
+  if(!room||!roomCode)return;
+  const previous=soundSnapshot.current;
+  if(previous?.code!==roomCode){soundSnapshot.current={code:roomCode,status:room.status,count:buzzOrder.length};return;}
+  if(sound){
+   if(previous.status!=='active'&&room.status==='active')playUiSound('start');
+   else if(previous.status==='active'&&room.status==='paused')playUiSound('pause');
+   if(buzzOrder.length>previous.count){
+    if(view==='join'&&buzzOrder.includes(playerId))playUiSound('win');
+    else playUiSound('buzz');
+   }
+  }
+  soundSnapshot.current={code:roomCode,status:room.status,count:buzzOrder.length};
+ },[room?.status,roomCode,buzzOrder.length,sound,view,playerId]);
+
  const players=useMemo(()=>Object.values(room?.players||{}).sort((a,b)=>{const ai=buzzOrder.indexOf(a.id),bi=buzzOrder.indexOf(b.id);if(ai!==-1&&bi!==-1)return ai-bi;if(ai!==-1)return -1;if(bi!==-1)return 1;return 0;}),[room,buzzOrder]);
  const rankedPlayers=buzzOrder.map(id=>room?.players?.[id]).filter((p):p is Player=>Boolean(p));
  const winner=rankedPlayers[0]||(room?.winnerId?room.players?.[room.winnerId]:null);
@@ -41,7 +69,7 @@ export default function App(){
  async function reset(){if(db){const s=await get(ref(db,'rooms/'+roomCode));if(s.exists()){const r=s.val() as Room;const clean=Object.fromEntries(Object.entries(r.players||{}).map(([k,p])=>[k,{...p,pressedAt:null}]));await update(ref(db,'rooms/'+roomCode),{winnerId:null,buzzOrder:[],players:clean,status:'waiting',startedAt:null,round:r.round+1});}}else if(demoRoom){const clean=Object.fromEntries(Object.entries(demoRoom.players).map(([k,p])=>[k,{...p,pressedAt:null}]));setDemoRoom({...demoRoom,winnerId:null,buzzOrder:[],players:clean,status:'waiting',startedAt:undefined,round:demoRoom.round+1});}}
  async function closeRoom(){if(db)await update(ref(db,'rooms/'+roomCode),{status:'closed'});else if(demoRoom)setDemoRoom({...demoRoom,status:'closed'});setConfirmClose(false);setView('home');setRoomCode('');setPlayerId('');setCode('');setTeam('');setName('');setQuestion('');setRoom(null);}
  function copyCode(){navigator.clipboard?.writeText(roomCode);}
- return <main className="app"><header className="topbar"><a className="brand" onClick={()=>setView('home')}><span className="brand-icon"><Zap size={20}/></span><span>TARKASH <b>BUZZER</b></span></a><div className="top-right"><span className="header-credit">Made by Prateek Mishra</span><span className={'live-dot '+(firebaseReady?'':'demo')}></span><span>{firebaseReady?'LIVE SYSTEM':'PREVIEW MODE'}</span></div></header>
+ return <main className="app"><header className="topbar"><a className="brand" onClick={()=>setView('home')}><span className="brand-icon"><Zap size={20}/></span><span>TARKASH <b>BUZZER</b></span></a><div className="top-right"><button className="sound-toggle" onClick={()=>setSound(v=>!v)} title={sound?'Mute sound effects':'Enable sound effects'} aria-label={sound?'Mute sound effects':'Enable sound effects'}><Volume2 size={15}/><span>{sound?'SOUND ON':'SOUND OFF'}</span></button><span className="header-credit">Made by Prateek Mishra</span><span className={'live-dot '+(firebaseReady?'':'demo')}></span><span>{firebaseReady?'LIVE SYSTEM':'PREVIEW MODE'}</span></div></header>
  {view==='home'&&<section className="hero"><div className="eyebrow"><Radio size={14}/> THE LIVE QUIZ EXPERIENCE</div><h1>Fastest finger.<br/><span>First to answer.</span></h1><p className="sub">A real-time buzzer system built for high-energy quiz battles. Join from your phone, press once, and let the quizmaster decide.</p><div className="home-actions"><button className="primary big" onClick={()=>setView('host')}><Shield size={18}/> Host a game</button><button className="secondary big" onClick={()=>setView('join')}><Zap size={18}/> Join a game</button></div><div className="feature-row"><div><LockKeyhole/><b>Quizmaster control</b><small>One host. Full control.</small></div><div><Users/><b>Team ready</b><small>Every player identified.</small></div><div><Trophy/><b>Live ranking</b><small>Every press gets ranked.</small></div></div>{isDemo&&<div className="notice">Preview mode: add Firebase settings to enable live play across multiple devices. You can explore the host and player screens here.</div>}</section>}
  {view==='host'&&<section className="panel narrow"><button className="back" onClick={()=>setView('home')}><ArrowLeft size={16}/> Back</button><div className="eyebrow">QUIZMASTER SETUP</div><h2>Create a buzzer room</h2><p className="muted">Start a fresh room for a quiz round. You can reuse the system for unlimited games.</p><label>Question / round label <span>OPTIONAL</span></label><input value={question} onChange={e=>setQuestion(e.target.value)} placeholder="e.g. Round 1 — General Knowledge"/><button className="primary full" onClick={createRoom}><Play size={17}/> Create room</button></section>}
  {view==='join'&&!playerId&&<section className="panel narrow"><button className="back" onClick={()=>setView('home')}><ArrowLeft size={16}/> Back</button><div className="eyebrow">PLAYER ENTRY</div><h2>Enter the arena</h2><p className="muted">Get the room code from your quizmaster, then register your team and name.</p><label>Room code</label><input className="code-input" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} placeholder="ABCD" maxLength={4}/><label>Team name</label><input value={team} onChange={e=>setTeam(e.target.value)} placeholder="Enter your team name"/><label>Your name</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="Enter your full name"/>{error&&<p className="error">{error}</p>}<button className="primary full" onClick={joinRoom}>Join room <ArrowLeft className="flip" size={17}/></button></section>}
