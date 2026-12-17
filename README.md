@@ -1,13 +1,14 @@
-# B-QUIZ BUZZER
+# TARKASH BUZZER
 
-A reusable live quiz buzzer for B-Quiz Club. Built with React, Vite, TypeScript and Firebase Realtime Database.
+A reusable live quiz buzzer for Tarkash. Built with React, Vite, TypeScript and Firebase Realtime Database.
 
 ## Features
 - Quizmaster creates a fresh room and shares a four-character code.
 - Participants join on their phones and must enter **both team name and participant name**.
 - Quizmaster starts, pauses, closes and resets rounds.
-- First valid press is recorded atomically; all other buzzers lock for that round.
-- Live player roster and first-buzzer display.
+- Every participant's first valid press is recorded atomically and ranked in arrival order.
+- Live ranking shows 1st, 2nd, 3rd and every subsequent buzzer press.
+- Each participant can buzz once per round; quizmaster can pause and reset rounds.
 - Unlimited rooms and rounds; reset retains the player roster.
 - Responsive host and participant interfaces.
 
