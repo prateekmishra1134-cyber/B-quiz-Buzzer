@@ -6,3 +6,7 @@
 
 .header-credit{font:600 10px Manrope,sans-serif;letter-spacing:.02em;color:#a7ff67;text-transform:none;white-space:nowrap;margin-right:12px;padding:7px 10px;border:1px solid #a7ff6740;border-radius:999px;background:#a7ff6710}
 @media(max-width:520px){.top-right{gap:6px;font-size:8px}.header-credit{font-size:9px;margin-right:2px;padding:6px 7px}}
+
+.sound-toggle{display:inline-flex;align-items:center;gap:6px;border:1px solid #a7ff6740;border-radius:999px;padding:7px 9px;background:#a7ff6710;color:#a7ff67;font:600 9px 'DM Mono';letter-spacing:.06em;white-space:nowrap}
+.sound-toggle:hover{background:#a7ff6720}
+@media(max-width:520px){.sound-toggle{padding:6px 7px;gap:4px}.sound-toggle span{font-size:8px}}
